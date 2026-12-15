@@ -27,7 +27,7 @@ Check GET /health on port 3001. Put the service behind HTTPS and follow [Twilio 
 
 ## Operate continuously
 
-Set PORCHPOST_DATA_FILE to a private persistent path on a single server. For multiple instances or ephemeral hosts, supply a shared database-backed DraftStore. Back up drafts and restrict access to photos and phone numbers.
+Set DATABASE_URL to a Postgres database and run `npm run db:migrate`; drafts and businesses are then stored there and owners are looked up in the `businesses` table. Without it, set PORCHPOST_DATA_FILE to a private persistent path on a single server (JSON file store). Back up drafts and restrict access to photos and phone numbers.
 
 Schedule an hourly POST to /cron/auto-post on the SMS origin with an Authorization header containing Bearer followed by a space and the CRON_SECRET value. Inject it from scheduler secrets. An unanswered draft becomes eligible after 24 hours and publishes on the next successful check. Monitor failed responses.
 

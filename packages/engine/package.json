@@ -29,5 +29,8 @@
   "scripts": {
     "build": "tsc -b",
     "test": "tsc -b && node --test --test-reporter=spec dist/*.test.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2"
   }
 }

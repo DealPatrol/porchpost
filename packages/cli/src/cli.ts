@@ -133,7 +133,8 @@ export async function main(argv: string[], io: CliIO): Promise<number> {
   const live = values.live || isLive(io.env);
   const profileIds = values["profile-ids"] ? list(values["profile-ids"]) : undefined;
   const getConnector = () => io.connector ?? createConnector({ live, buffer: { profileIds } });
-  const xai = { fetch: io.fetch, apiKey: io.env.XAI_API_KEY, model: io.env.XAI_MODEL, offlineFallback: !live };
+  // Read the key only from io.env (process.env in the bin) so tests control it.
+  const xai = { fetch: io.fetch, apiKey: io.env.XAI_API_KEY ?? "", model: io.env.XAI_MODEL, offlineFallback: !live };
   const modeNote = live ? "" : "(dry run: nothing was posted; add --live to post via Buffer)\n";
   const print = (data: unknown, text: string) => io.stdout(values.json ? `${JSON.stringify(data, null, 2)}\n` : text);
 

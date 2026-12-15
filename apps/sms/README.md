@@ -28,7 +28,9 @@ export { default } from "@porchpost/sms/vercel";
 
 Add a cron that calls `/api/cron/auto-post` hourly. Vercel Cron sends `Authorization: Bearer $CRON_SECRET` automatically.
 
-> The default draft store is a JSON file (`/tmp` on Vercel, so it is ephemeral). For serverless production, pass a database-backed `DraftStore` to `createSmsHandler()`.
+> With `DATABASE_URL` set, drafts are stored in Postgres (Neon serverless driver) and owners are resolved from the `businesses` table, falling back to the `BUSINESS_*` / `PORCHPOST_BUSINESSES_FILE` config. Without it, drafts go to a JSON file (`/tmp` on Vercel, so ephemeral). Run `npm run db:migrate` at the repo root to create the tables.
+
+The hosted deployment serves these routes from the Next.js app instead (`apps/web/app/api/...`), using `createSmsWebHandler` / `webHandlerFromEnv`, which take a Fetch API `Request` and read the raw body for signature checks.
 
 ## Environment
 
@@ -44,7 +46,8 @@ Add a cron that calls `/api/cron/auto-post` hourly. Vercel Cron sends `Authoriza
 | `BUSINESS_NAME`, `BUSINESS_TRADE`, `BUSINESS_TOWN`, `BUSINESS_STATE`, `BUSINESS_SERVICES`, `BUSINESS_TONE`, `BUSINESS_PHONE` | Single-business config |
 | `OWNER_PHONES` | Comma-separated phones allowed to approve posts (`*` = anyone, dev only) |
 | `PORCHPOST_BUSINESSES_FILE` | Multi-business JSON: `[{ "business": {...}, "ownerPhones": ["+1..."], "profileIds": ["..."] }]` |
-| `PORCHPOST_DATA_FILE` | Draft store path (default `.porchpost/drafts.json`) |
+| `DATABASE_URL` | Postgres: drafts and `businesses` lookup |
+| `PORCHPOST_DATA_FILE` | JSON draft store path when `DATABASE_URL` is unset (default `.porchpost/drafts.json`) |
 | `PORT` | Default 3000 |
 
 Twilio media URLs need to be publicly fetchable for Grok and Buffer to read them. That is the default unless you turned on HTTP auth for media in Twilio.

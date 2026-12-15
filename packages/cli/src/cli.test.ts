@@ -26,11 +26,20 @@ describe("porchpost CLI", () => {
   });
 
   it("draft uses the offline template without a key (dry run)", async () => {
-    const t = io();
-    assert.equal(await main(["draft", ...bizFlags, "--notes", "Move-out clean, 3 bed 2 bath"], t.io), 0);
-    assert.match(t.out(), /Frisco/);
-    assert.match(t.out(), /#Frisco/);
-    assert.match(t.err(), /offline template/);
+    // Must not pick up a real key from the shell, and must never reach the network.
+    const saved = process.env.XAI_API_KEY;
+    delete process.env.XAI_API_KEY;
+    const fetch = mock.fn(async (_u: string, _i?: RequestInit) => new Response("unexpected", { status: 500 }));
+    try {
+      const t = io({ env: {}, fetch });
+      assert.equal(await main(["draft", ...bizFlags, "--notes", "Move-out clean, 3 bed 2 bath"], t.io), 0);
+      assert.match(t.out(), /Frisco/);
+      assert.match(t.out(), /#Frisco/);
+      assert.match(t.err(), /offline template/);
+      assert.equal(fetch.mock.callCount(), 0);
+    } finally {
+      if (saved !== undefined) process.env.XAI_API_KEY = saved;
+    }
   });
 
   it("draft calls Grok when XAI_API_KEY is set and publishes in dry run", async () => {

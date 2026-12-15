@@ -16,7 +16,13 @@ const fields = [
   ["tone", "Preferred tone", tones],
   ["plan", "Plan", Object.keys(plans)],
 ] as const;
-export default function Form({ plan }: { plan: string }) {
+export default function Form({
+  plan,
+  paid = false,
+}: {
+  plan: string;
+  paid?: boolean;
+}) {
   const router = useRouter();
   const [errors, setErrors] = useState<Record<string, string[] | undefined>>(
     {},
@@ -36,11 +42,14 @@ export default function Form({ plan }: { plan: string }) {
         setBusy(true);
         setErrors({});
         try {
-          const res = await fetch("/api/onboarding", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(result.data),
-          });
+          const res = await fetch(
+            paid ? "/api/onboarding?paid=1" : "/api/onboarding",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(result.data),
+            },
+          );
           if (!res.ok) throw Error();
           router.push("/onboarding/thanks");
         } catch {
@@ -64,7 +73,11 @@ export default function Form({ plan }: { plan: string }) {
           >
             {label}
             {options ? (
-              <select {...props} defaultValue={key === "plan" ? plan : ""}>
+              <select
+                {...props}
+                key={key === "plan" ? plan : key}
+                defaultValue={key === "plan" ? plan : ""}
+              >
                 <option disabled value="">
                   Choose…
                 </option>

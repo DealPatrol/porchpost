@@ -48,6 +48,8 @@ export interface Draft {
   /** ISO timestamps. */
   createdAt: string;
   updatedAt: string;
+  /** When the post is scheduled to go out (ISO), if scheduled rather than posted now. */
+  scheduledAt?: string;
   postedAt?: string;
   /** Number of times the owner has asked for edits. */
   revisions: number;

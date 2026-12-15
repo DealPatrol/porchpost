@@ -136,15 +136,134 @@ export async function runAutoPost(deps: SmsAppDeps) {
 
 // ---------------------------------------------------------------- HTTP layer
 
+/** Framework-neutral request: what the router needs. */
+export interface SmsHttpRequest {
+  method: string;
+  /** Path plus query string, e.g. "/api/twilio/inbound". */
+  path: string;
+  /** Lower-cased header lookup. */
+  header: (name: string) => string | undefined;
+  /** Raw, unparsed body (form-encoded for Twilio). */
+  body: string;
+  /** Origin as seen by the server (fallback when no proxy headers are present). */
+  origin?: string;
+}
+
+export interface SmsHttpResponse {
+  status: number;
+  contentType: string;
+  body: string;
+}
+
+const text = (status: number, body: string): SmsHttpResponse => ({ status, contentType: "text/plain; charset=utf-8", body });
+
+/**
+ * URLs Twilio may have signed for this request. The configured PUBLIC_BASE_URL
+ * comes first; the URL rebuilt from proxy headers (x-forwarded-proto/host, as
+ * set by Vercel) is also accepted so a custom domain keeps working.
+ */
+export function candidateUrls(req: Pick<SmsHttpRequest, "path" | "header" | "origin">, publicBaseUrl?: string): string[] {
+  const urls: string[] = [];
+  if (publicBaseUrl) urls.push(`${publicBaseUrl.replace(/\/+$/, "")}${req.path}`);
+  const host = req.header("x-forwarded-host")?.split(",")[0]?.trim() ?? req.header("host");
+  if (host) {
+    const proto = req.header("x-forwarded-proto")?.split(",")[0]?.trim() ?? (req.origin?.startsWith("https:") ? "https" : "http");
+    urls.push(`${proto}://${host}${req.path}`);
+  } else if (req.origin) {
+    urls.push(`${req.origin}${req.path}`);
+  }
+  return [...new Set(urls)];
+}
+
+/** Backwards-compatible single URL helper. */
+export function requestUrl(req: IncomingMessage, publicBaseUrl?: string): string {
+  return candidateUrls({ path: req.url ?? "/", header: nodeHeader(req) }, publicBaseUrl)[0] ?? `http://localhost${req.url ?? "/"}`;
+}
+
+function cronAuthorized(req: SmsHttpRequest, secret: string): boolean {
+  const auth = req.header("authorization");
+  const provided = auth?.startsWith("Bearer ") ? auth.slice(7) : req.header("x-cron-secret");
+  return Boolean(provided) && safeEqual(provided!, secret);
+}
+
+type DepsSource = SmsAppDeps | (() => Promise<SmsAppDeps>);
+
+function depsGetter(source: DepsSource): () => Promise<SmsAppDeps> {
+  let promise: Promise<SmsAppDeps> | undefined;
+  return () => {
+    promise ??= typeof source === "function" ? source() : Promise.resolve(source);
+    // Retry initialization on the next request if it failed.
+    promise.catch(() => (promise = undefined));
+    return promise;
+  };
+}
+
+/**
+ * Routes POST /twilio/inbound, GET|POST /cron/auto-post and GET /health.
+ * Paths match by suffix, so "/api/twilio/inbound" works too.
+ */
+export async function routeSmsRequest(req: SmsHttpRequest, getDeps: () => Promise<SmsAppDeps>): Promise<SmsHttpResponse> {
+  const path = req.path.split("?")[0]!.replace(/\/+$/, "");
+  if (path.endsWith("/health") || path === "") return text(200, "ok");
+
+  if (path.endsWith("/twilio/inbound")) {
+    if (req.method !== "POST") return text(405, "Method Not Allowed");
+    const deps = await getDeps();
+    const params = Object.fromEntries(new URLSearchParams(req.body)) as Record<string, string>;
+    if (!deps.skipSignature) {
+      if (!deps.twilioAuthToken) {
+        deps.log?.("TWILIO_AUTH_TOKEN is not set; rejecting webhook (set TWILIO_SKIP_SIGNATURE=1 for local dev).");
+        return text(500, "Twilio auth token not configured");
+      }
+      const signature = req.header("x-twilio-signature");
+      const ok = candidateUrls(req, deps.publicBaseUrl).some((url) => validateTwilioSignature(deps.twilioAuthToken!, signature, url, params));
+      if (!ok) {
+        deps.log?.("Rejected webhook with an invalid Twilio signature (check PUBLIC_BASE_URL matches the webhook URL in Twilio).");
+        return text(403, "Invalid Twilio signature");
+      }
+    }
+    let reply: string;
+    try {
+      reply = await handleInboundSms(params as InboundSms, deps);
+    } catch (err) {
+      deps.log?.(`inbound error: ${(err as Error).message}`);
+      reply = "Sorry, something went wrong writing that post. Please try again in a minute.";
+    }
+    return { status: 200, contentType: "text/xml; charset=utf-8", body: twiml(reply) };
+  }
+
+  if (path.endsWith("/cron/auto-post")) {
+    if (req.method !== "POST" && req.method !== "GET") return text(405, "Method Not Allowed");
+    const deps = await getDeps();
+    if (!deps.cronSecret) return text(503, "CRON_SECRET not configured");
+    if (!cronAuthorized(req, deps.cronSecret)) return text(401, "Unauthorized");
+    const results = await runAutoPost(deps);
+    return {
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ posted: results.filter((r) => r.ok).length, results }),
+    };
+  }
+
+  return text(404, "Not Found");
+}
+
+// ------------------------------------------------------------ Node adapter
+
 type ReqWithBody = IncomingMessage & { body?: unknown };
 
-async function readBody(req: ReqWithBody): Promise<string> {
-  // Vercel (and some frameworks) pre-parse the body.
+function nodeHeader(req: IncomingMessage) {
+  return (name: string) => {
+    const v = req.headers[name.toLowerCase()];
+    return Array.isArray(v) ? v[0] : v;
+  };
+}
+
+async function readNodeBody(req: ReqWithBody): Promise<string> {
+  // Vercel's Node runtime (and some frameworks) pre-parse the body.
   if (typeof req.body === "string") return req.body;
   if (Buffer.isBuffer(req.body)) return req.body.toString("utf8");
-  if (req.body && typeof req.body === "object") {
-    return new URLSearchParams(req.body as Record<string, string>).toString();
-  }
+  if (req.body && typeof req.body === "object") return new URLSearchParams(req.body as Record<string, string>).toString();
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
@@ -155,87 +274,55 @@ async function readBody(req: ReqWithBody): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-function send(res: ServerResponse, status: number, body: string, type = "text/plain; charset=utf-8") {
-  res.statusCode = status;
-  res.setHeader("content-type", type);
-  res.end(body);
-}
-
-function header(req: IncomingMessage, name: string): string | undefined {
-  const v = req.headers[name.toLowerCase()];
-  return Array.isArray(v) ? v[0] : v;
-}
-
-/** The URL Twilio signed: PUBLIC_BASE_URL + path, or rebuilt from proxy headers. */
-export function requestUrl(req: IncomingMessage, publicBaseUrl?: string): string {
-  const path = req.url ?? "/";
-  if (publicBaseUrl) return `${publicBaseUrl.replace(/\/+$/, "")}${path}`;
-  const proto = header(req, "x-forwarded-proto")?.split(",")[0]?.trim() ?? "http";
-  const host = header(req, "x-forwarded-host") ?? header(req, "host") ?? "localhost";
-  return `${proto}://${host}${path}`;
-}
-
-function cronAuthorized(req: IncomingMessage, secret: string | undefined): boolean {
-  if (!secret) return false;
-  const auth = header(req, "authorization");
-  const provided = auth?.startsWith("Bearer ") ? auth.slice(7) : header(req, "x-cron-secret");
-  return Boolean(provided) && safeEqual(provided!, secret);
-}
-
 export type NodeHandler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 
-/**
- * Node (req, res) handler: POST /twilio/inbound, POST|GET /cron/auto-post, GET /health.
- * Paths match by suffix, so it also works mounted under /api on Vercel.
- */
-export function createSmsHandler(depsOrFactory: SmsAppDeps | (() => Promise<SmsAppDeps>)): NodeHandler {
-  let depsPromise: Promise<SmsAppDeps> | undefined;
-  const getDeps = () => (depsPromise ??= typeof depsOrFactory === "function" ? depsOrFactory() : Promise.resolve(depsOrFactory));
-
+/** Node (req, res) handler for node:http and Vercel Node functions. */
+export function createSmsHandler(source: DepsSource): NodeHandler {
+  const getDeps = depsGetter(source);
   return async (req, res) => {
-    const path = (req.url ?? "/").split("?")[0]!.replace(/\/+$/, "");
     try {
-      if (path.endsWith("/health") || path === "") {
-        return send(res, 200, "ok");
-      }
-
-      if (path.endsWith("/twilio/inbound")) {
-        if (req.method !== "POST") return send(res, 405, "Method Not Allowed");
-        const deps = await getDeps();
-        const raw = await readBody(req as ReqWithBody);
-        const params = Object.fromEntries(new URLSearchParams(raw)) as Record<string, string>;
-        if (!deps.skipSignature) {
-          if (!deps.twilioAuthToken) {
-            deps.log?.("TWILIO_AUTH_TOKEN is not set; rejecting webhook (set TWILIO_SKIP_SIGNATURE=1 for local dev).");
-            return send(res, 500, "Twilio auth token not configured");
-          }
-          const ok = validateTwilioSignature(deps.twilioAuthToken, header(req, "x-twilio-signature"), requestUrl(req, deps.publicBaseUrl), params);
-          if (!ok) return send(res, 403, "Invalid Twilio signature");
-        }
-        let reply: string;
-        try {
-          reply = await handleInboundSms(params as InboundSms, deps);
-        } catch (err) {
-          deps.log?.(`inbound error: ${(err as Error).message}`);
-          reply = "Sorry, something went wrong writing that post. Please try again in a minute.";
-        }
-        return send(res, 200, twiml(reply), "text/xml; charset=utf-8");
-      }
-
-      if (path.endsWith("/cron/auto-post")) {
-        if (req.method !== "POST" && req.method !== "GET") return send(res, 405, "Method Not Allowed");
-        const deps = await getDeps();
-        if (!deps.cronSecret) return send(res, 503, "CRON_SECRET not configured");
-        if (!cronAuthorized(req, deps.cronSecret)) return send(res, 401, "Unauthorized");
-        const results = await runAutoPost(deps);
-        return send(res, 200, JSON.stringify({ posted: results.filter((r) => r.ok).length, results }), "application/json");
-      }
-
-      return send(res, 404, "Not Found");
+      const needsBody = req.method === "POST";
+      const response = await routeSmsRequest(
+        { method: req.method ?? "GET", path: req.url ?? "/", header: nodeHeader(req), body: needsBody ? await readNodeBody(req as ReqWithBody) : "" },
+        getDeps,
+      );
+      res.statusCode = response.status;
+      res.setHeader("content-type", response.contentType);
+      res.end(response.body);
     } catch (err) {
       console.error(err);
-      if (!res.headersSent) send(res, 500, "Internal Server Error");
+      if (!res.headersSent) {
+        res.statusCode = 500;
+        res.end("Internal Server Error");
+      }
     }
   };
 }
 
+// ------------------------------------------------------------- Web adapter
+
+export type WebHandler = (request: Request) => Promise<Response>;
+
+/** Fetch-API handler (Next.js route handlers, Hono, Bun, Deno...). Reads the raw body itself. */
+export function createSmsWebHandler(source: DepsSource): WebHandler {
+  const getDeps = depsGetter(source);
+  return async (request) => {
+    try {
+      const url = new URL(request.url);
+      const response = await routeSmsRequest(
+        {
+          method: request.method,
+          path: `${url.pathname}${url.search}`,
+          header: (name) => request.headers.get(name) ?? undefined,
+          body: request.method === "POST" ? await request.text() : "",
+          origin: url.origin,
+        },
+        getDeps,
+      );
+      return new Response(response.body, { status: response.status, headers: { "content-type": response.contentType } });
+    } catch (err) {
+      console.error(err);
+      return new Response("Internal Server Error", { status: 500 });
+    }
+  };
+}

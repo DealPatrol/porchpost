@@ -1,31 +1,43 @@
 import Form from "./form";
 import { plans } from "../site";
 export const metadata = { title: "Get started" };
+type Search = Record<string, string | string[] | undefined>;
+const first = (v: string | string[] | undefined) =>
+  Array.isArray(v) ? v[0] : v;
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ plan?: string | string[] }>;
+  searchParams: Promise<Search>;
 }) {
-  const { plan } = await searchParams;
+  const query = await searchParams;
+  const plan = first(query.plan)?.toLowerCase();
+  // Stripe Payment Links redirect here with ?plan=<plan>&paid=1 after checkout.
+  const paid = ["1", "true", "yes"].includes(first(query.paid) ?? "");
+  const stored = Boolean(
+    process.env.DATABASE_URL || process.env.ONBOARDING_WEBHOOK_URL,
+  );
   return (
     <section className="wrap max-w-3xl py-12">
       <h1>Tell us about your business</h1>
+      {paid && (
+        <p className="my-6 font-bold" role="status">
+          Payment received, thank you! Finish setup below so we can connect your
+          number.
+        </p>
+      )}
       <p className="my-6">
         Use the mobile number you’ll text from. Separate services with commas.
         This form does not take payment.
       </p>
-      {!process.env.ONBOARDING_WEBHOOK_URL && (
+      {!stored && (
         <p className="mb-4">
           Preview mode. Only trade and plan are logged. Contact details won’t be
           saved.
         </p>
       )}
       <Form
-        plan={
-          typeof plan === "string" && Object.hasOwn(plans, plan)
-            ? plan
-            : "pilot"
-        }
+        plan={plan && Object.hasOwn(plans, plan) ? plan : "pilot"}
+        paid={paid}
       />
     </section>
   );
