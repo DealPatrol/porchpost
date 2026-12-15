@@ -1,0 +1,32 @@
+{
+  "name": "@porchpost/sms",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PorchPost SMS app: Twilio webhook (photo in, draft out, Y to post) and 24h auto-post cron.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./vercel": {
+      "types": "./dist/vercel.d.ts",
+      "import": "./dist/vercel.js"
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "start": "node dist/server.js",
+    "test": "tsc -b && node --test --test-reporter=spec dist/*.test.js"
+  },
+  "dependencies": {
+    "@porchpost/connectors": "0.1.0",
+    "@porchpost/engine": "0.1.0"
+  }
+}
