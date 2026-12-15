@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+@layer base {
+  body {
+    font-family: "Manrope Variable", sans-serif;
+    background: #fffcf5;
+    color: #142337;
+  }
+  h1,
+  h2,
+  h3,
+  summary {
+    font-weight: 800;
+    letter-spacing: -0.045em;
+  }
+  h1 {
+    font-size: clamp(2.45rem, 4.6vw, 4.35rem);
+    line-height: 1.08;
+  }
+  h2 {
+    @apply text-3xl sm:text-4xl mb-7;
+  }
+  h3 {
+    @apply text-xl mb-2;
+  }
+  p {
+    @apply leading-relaxed text-slate-600;
+  }
+  input,
+  select,
+  textarea {
+    @apply block w-full bg-white border border-slate-300 p-3 rounded-xl mt-2 font-normal;
+  }
+  summary {
+    @apply cursor-pointer text-lg py-4;
+  }
+  a:hover {
+    opacity: 0.8;
+  }
+}
+@layer components {
+  .wrap {
+    width: min(90%, 1160px);
+    margin: auto;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-3 rounded-full bg-orange-700 px-6 py-4 text-white font-extrabold disabled:opacity-60;
+    background: #cb420e;
+  }
+  .card {
+    @apply rounded-3xl bg-white border border-stone-200 p-6;
+  }
+  .tag {
+    @apply text-xs uppercase tracking-[.16em] font-extrabold text-orange-700 mb-4;
+  }
+}
