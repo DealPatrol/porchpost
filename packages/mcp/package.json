@@ -1,0 +1,42 @@
+{
+  "name": "@porchpost/mcp",
+  "version": "0.1.0",
+  "description": "PorchPost MCP server (stdio): draft_post, schedule_week, review_to_post.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "porchpost-mcp": "./dist/bin.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "!dist/.tsbuildinfo",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DealPatrol/porchpost.git",
+    "directory": "packages/mcp"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "tsc -b && node --test --test-reporter=spec dist/*.test.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@porchpost/connectors": "0.1.0",
+    "@porchpost/engine": "0.1.0",
+    "zod": "^4.6.7"
+  }
+}
