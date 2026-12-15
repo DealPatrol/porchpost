@@ -35,7 +35,7 @@ With `DATABASE_URL` set, the webhook looks up the sender in the `businesses` tab
 
 ```sql
 INSERT INTO businesses (id, name, trade, town, state, services, owner_phone, owner_name, plan, buffer_profile_ids)
-VALUES ('biz_example', 'Example Lawn', 'lawn', 'Cullman', 'AL', '{mowing,edging}', '+12025550100', 'Pat', 'pilot', '{}');
+VALUES ('biz_example', 'Example Lawn', 'lawn', 'Cullman', 'AL', '{mowing,edging}', '+12025550100', 'Pat', 'platforms', '{}');
 ```
 
 `trade` is one of `lawn`, `hvac`, `roofing`, `cleaning`. Onboarding form submissions land in `onboarding_submissions`; copy them into `businesses` once the number is approved. Without a database, the `BUSINESS_*` and `OWNER_PHONES` variables (or `PORCHPOST_BUSINESSES_FILE`) are used instead.

@@ -124,6 +124,23 @@ export default function Home() {
           ))}
         </div>
       </section>
+      <section id="pricing" className="wrap pb-20">
+        <div className="card grid md:grid-cols-[1fr_auto] gap-6 items-center">
+          <div>
+            <div className="tag">Pricing</div>
+            <h2 className="mb-3">$89/month per platform</h2>
+            <p>
+              Facebook is the base platform. Add Instagram, Google Business
+              Profile, Nextdoor, TikTok and more for $89/month each. No page
+              yet? Setup is included: we create it with the right local
+              keywords, categories and bio to bring in traffic and leads.
+            </p>
+          </div>
+          <Link href="/pricing" className="btn">
+            See pricing <ArrowRight />
+          </Link>
+        </div>
+      </section>
       <section className="wrap max-w-3xl pb-20">
         <h2>Common questions</h2>
         {[
@@ -134,6 +151,10 @@ export default function Home() {
           [
             "What happens on slow weeks?",
             "PorchPost turns five-star reviews into posts automatically and uses a weekly calendar of seasonal tips for your trade.",
+          ],
+          [
+            "What does it cost?",
+            "$89/month per platform. Facebook is the base, and each extra platform adds $89/month. If you don't have a page on a platform yet, we set it up for you at no extra cost.",
           ],
           [
             "Can I run it myself?",

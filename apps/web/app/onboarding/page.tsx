@@ -1,5 +1,5 @@
 import Form from "./form";
-import { plans } from "../site";
+import { planFromQuery } from "../site";
 export const metadata = { title: "Get started" };
 type Search = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) =>
@@ -10,7 +10,8 @@ export default async function Page({
   searchParams: Promise<Search>;
 }) {
   const query = await searchParams;
-  const plan = first(query.plan)?.toLowerCase();
+  // Old pilot/standard/pro links map to the current per-platform plan.
+  const plan = planFromQuery(first(query.plan));
   // Stripe Payment Links redirect here with ?plan=<plan>&paid=1 after checkout.
   const paid = ["1", "true", "yes"].includes(first(query.paid) ?? "");
   const stored = Boolean(
@@ -31,14 +32,11 @@ export default async function Page({
       </p>
       {!stored && (
         <p className="mb-4">
-          Preview mode. Only trade and plan are logged. Contact details won’t be
+          Preview mode. Only trade, plan and platform count are logged. Contact details won’t be
           saved.
         </p>
       )}
-      <Form
-        plan={plan && Object.hasOwn(plans, plan) ? plan : "pilot"}
-        paid={paid}
-      />
+      <Form plan={plan} paid={paid} />
     </section>
   );
 }

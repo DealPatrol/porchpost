@@ -1,56 +1,75 @@
+import { Check } from "lucide-react";
 import { plans, repo } from "../site";
-export const metadata = { title: "Pricing" };
-const options = [
-  [
-    "pilot",
-    "$149",
-    "One payment for 30 days.",
-    process.env.NEXT_PUBLIC_STRIPE_LINK_PILOT,
-  ],
-  [
-    "standard",
-    "$97/mo",
-    "Photo drafts, review posts and weekly seasonal content.",
-    process.env.NEXT_PUBLIC_STRIPE_LINK_STANDARD,
-  ],
-  [
-    "pro",
-    "$197/mo",
-    "Everything in Standard plus review replies and a monthly report.",
-    process.env.NEXT_PUBLIC_STRIPE_LINK_PRO,
-  ],
-  [
-    "agency",
-    "$29/mo",
-    "Hosted PorchPost for agencies.",
-    process.env.NEXT_PUBLIC_STRIPE_LINK_AGENCY,
-  ],
-  [
-    "self",
-    "Free",
-    "Run the MIT code on your infrastructure. Provider costs apply.",
-    repo,
-  ],
-] as const;
+import { PRICE_PER_PLATFORM } from "../consent";
+import PlatformPicker from "./platform-picker";
+export const metadata = {
+  title: "Pricing",
+  description: `$${PRICE_PER_PLATFORM}/month per platform. Facebook is the base; add Instagram, Google Business Profile, Nextdoor, TikTok and more. Page setup included.`,
+};
+const platformsLink =
+  process.env.NEXT_PUBLIC_STRIPE_LINK_PLATFORMS?.trim() ||
+  "/onboarding?plan=platforms";
+const agencyLink = process.env.NEXT_PUBLIC_STRIPE_LINK_AGENCY?.trim();
+const included = [
+  "Facebook is the base platform",
+  "Add Instagram, Google Business Profile, Nextdoor, TikTok and more",
+  "Text a job photo, approve the draft by replying Y",
+  "No page yet? We create it with local keywords, categories and bio, included",
+];
 export default function Pricing() {
   return (
     <section className="wrap py-16">
       <h1>Pricing</h1>
+      <p className="mt-4 text-lg max-w-2xl">
+        One simple price: ${PRICE_PER_PLATFORM}/month for each platform we post
+        to. Facebook is the base; each extra platform adds $
+        {PRICE_PER_PLATFORM}/month.
+      </p>
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5 mt-10">
-        {options.map(([key, price, copy, url]) => (
-          <article key={key} className="card flex flex-col gap-4">
-            <h3>{plans[key]}</h3>
-            <strong className="text-4xl">{price}</strong>
-            <p className="flex-1">{copy}</p>
-            <a className="btn" href={url?.trim() || "/onboarding?plan=" + key}>
-              {key === "self"
-                ? "View on GitHub"
-                : url?.trim()
-                  ? "Checkout"
-                  : "Get started"}
+        <article className="card flex flex-col gap-4 lg:col-span-2 border-orange-300">
+          <h3>Social posting</h3>
+          <strong className="text-4xl">
+            ${PRICE_PER_PLATFORM}/month{" "}
+            <span className="text-xl font-bold">per platform</span>
+          </strong>
+          <ul className="grid gap-2 flex-1">
+            {included.map((item) => (
+              <li key={item} className="flex gap-2 text-slate-600">
+                <Check className="text-orange-700 shrink-0" size={20} />
+                {item}
+              </li>
+            ))}
+          </ul>
+          <PlatformPicker />
+          <a className="btn" href={platformsLink}>
+            {process.env.NEXT_PUBLIC_STRIPE_LINK_PLATFORMS?.trim()
+              ? "Checkout"
+              : "Get started"}
+          </a>
+          <small className="text-slate-500">
+            Choose 1 to 6 platforms at checkout.
+          </small>
+        </article>
+        <div className="grid gap-5">
+          <article className="card flex flex-col gap-4">
+            <h3>{plans.agency}</h3>
+            <strong className="text-4xl">$29/mo</strong>
+            <p className="flex-1">Hosted PorchPost for agencies.</p>
+            <a className="btn" href={agencyLink || "/onboarding?plan=agency"}>
+              {agencyLink ? "Checkout" : "Get started"}
             </a>
           </article>
-        ))}
+          <article className="card flex flex-col gap-4">
+            <h3>{plans.self}</h3>
+            <strong className="text-4xl">Free</strong>
+            <p className="flex-1">
+              Run the MIT code on your infrastructure. Provider costs apply.
+            </p>
+            <a className="btn" href={repo}>
+              View on GitHub
+            </a>
+          </article>
+        </div>
       </div>
     </section>
   );
