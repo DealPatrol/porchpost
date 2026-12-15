@@ -84,9 +84,7 @@ DATABASE_URL=postgres://... npm run db:migrate
 | BUFFER_PROFILE_IDS | Comma-separated destinations |
 | CRON_SECRET | Authorize scheduled checks |
 | PORCHPOST_LIVE | Set to 1 only for real publishing |
-| NEXT_PUBLIC_STRIPE_LINK_PILOT | Pilot Payment Link |
-| NEXT_PUBLIC_STRIPE_LINK_STANDARD | Standard Payment Link |
-| NEXT_PUBLIC_STRIPE_LINK_PRO | Pro Payment Link |
+| NEXT_PUBLIC_STRIPE_LINK_PLATFORMS | $89/month per platform Payment Link (quantity 1–6) |
 | NEXT_PUBLIC_STRIPE_LINK_AGENCY | Hosted agency Payment Link |
 | NEXT_PUBLIC_SITE_URL | Public web origin for search metadata |
 | ONBOARDING_WEBHOOK_URL | Optional private JSON receiver |
@@ -95,7 +93,7 @@ The site reads the public link names in [apps/web/.env.example](apps/web/.env.ex
 
 ## Pricing
 
-Founding pilot **$149 once for 30 days** · Standard **$97/month** · Pro **$197/month** with review replies and a monthly report · Hosted for agencies **$29/month** · Self-host **free** under [MIT](LICENSE), excluding provider costs.
+**$89/month per platform**: Facebook is the base platform and each extra platform (Instagram, Google Business Profile, Nextdoor, TikTok, ...) adds $89/month. If a business has no page on a platform yet, setup is included (local keywords, categories and bio). Hosted for agencies **$29/month** · Self-host **free** under [MIT](LICENSE), excluding provider costs.
 
 ## Roadmap
 

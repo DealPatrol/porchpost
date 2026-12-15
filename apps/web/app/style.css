@@ -32,6 +32,12 @@
   textarea {
     @apply block w-full bg-white border border-slate-300 p-3 rounded-xl mt-2 font-normal;
   }
+  input[type="checkbox"] {
+    @apply inline-block p-0 rounded;
+    width: 1.15rem;
+    height: 1.15rem;
+    accent-color: #cb420e;
+  }
   summary {
     @apply cursor-pointer text-lg py-4;
   }

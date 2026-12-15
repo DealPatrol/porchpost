@@ -2,7 +2,7 @@ import "@fontsource-variable/manrope";
 import "./style.css";
 import Link from "next/link";
 import { House, ArrowUpRight } from "lucide-react";
-import { base, repo } from "./site";
+import { base, company, repo } from "./site";
 export const metadata = {
   metadataBase: new URL(base),
   title: {
@@ -42,9 +42,16 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </nav>
         </header>
         <main>{children}</main>
-        <footer className="wrap flex justify-between border-t py-8 text-sm">
-          <Link href="/">PorchPost</Link>
-          <a href={repo}>Open source · MIT ↗</a>
+        <footer className="wrap flex flex-col sm:flex-row gap-4 justify-between border-t py-8 text-sm">
+          <Link href="/">PorchPost by {company}</Link>
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2">
+            <Link href="/pricing">Pricing</Link>
+            <Link href="/onboarding">Onboarding</Link>
+            <Link href="/privacy">Privacy Policy</Link>
+            <Link href="/terms">Terms of Service</Link>
+            <Link href="/docs">Docs</Link>
+            <a href={repo}>Open source · MIT ↗</a>
+          </nav>
         </footer>
       </body>
     </html>

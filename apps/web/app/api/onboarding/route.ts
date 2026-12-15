@@ -1,5 +1,7 @@
-import { createSqlQuery, randomId } from "@porchpost/engine";
+import { createSqlQuery } from "@porchpost/engine";
 import { schema } from "../../schema";
+import { saveOnboarding } from "../../lib/onboarding";
+import { SMS_CONSENT_TEXT } from "../../consent";
 
 export const runtime = "nodejs";
 
@@ -22,34 +24,15 @@ export async function POST(request: Request) {
   console.info("Onboarding submission", {
     plan: data.plan,
     trade: data.trade,
+    platforms: data.platforms.length,
+    smsConsent: data.smsConsent,
     paid,
   });
 
   const databaseUrl = process.env.DATABASE_URL?.trim();
   if (databaseUrl) {
     try {
-      await createSqlQuery(databaseUrl)(
-        `INSERT INTO onboarding_submissions
-          (id, business_name, owner_name, mobile, trade, town, state, services,
-           google_url, facebook_url, tone, plan, paid, data)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::jsonb)`,
-        [
-          randomId("sub"),
-          data.businessName,
-          data.ownerName,
-          data.mobile,
-          data.trade,
-          data.town,
-          data.state,
-          data.services,
-          data.googleUrl || null,
-          data.facebookUrl || null,
-          data.tone,
-          data.plan,
-          paid,
-          JSON.stringify({ ...data, paid }),
-        ],
-      );
+      await saveOnboarding(createSqlQuery(databaseUrl), data, { paid });
     } catch (err) {
       console.error("Onboarding insert failed", {
         message: err instanceof Error ? err.message.slice(0, 200) : "unknown",
@@ -63,7 +46,11 @@ export async function POST(request: Request) {
     const response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...data, paid }),
+      body: JSON.stringify({
+        ...data,
+        paid,
+        smsConsentText: data.smsConsent ? SMS_CONSENT_TEXT : null,
+      }),
       redirect: "error",
       signal: AbortSignal.timeout(8000),
     }).catch(() => null);
