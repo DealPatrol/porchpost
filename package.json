@@ -1,0 +1,5 @@
+{
+  "name": "porchpost",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"]
+}
