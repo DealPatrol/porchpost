@@ -3,15 +3,18 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npm run build:deps && next build",
     "start": "next start",
-    "lint": "eslint app"
+    "lint": "eslint app",
+    "build:deps": "tsc -b ../sms"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
+    "@porchpost/engine": "0.1.0",
+    "@porchpost/sms": "0.1.0",
     "lucide-react": "^1.92.0",
     "next": "15.5.29",
     "react": "^19.3.1",

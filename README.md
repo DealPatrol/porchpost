@@ -14,7 +14,7 @@ PorchPost is an open-source AI agent for lawn care, HVAC, roofing and cleaning b
 - Turn supplied five-star reviews into posts and schedule weekly seasonal content by trade.
 - Publish through Buffer, or use the CLI and MCP tools in dry-run mode.
 
-The web app and core ship separately. Core instructions require the work from `claude/core`. Deploying the site alone does not activate SMS, review ingestion, recurring jobs or publishing.
+The Vercel project (Root Directory `apps/web`) serves both the site and the SMS agent: `/api/twilio/inbound` (Twilio webhook), `/api/cron/auto-post` (hourly Vercel Cron) and `/api/health`. Set the Twilio number's messaging webhook to `https://porchpost-beta.vercel.app/api/twilio/inbound` (HTTP POST). See [Twilio setup](docs/twilio-setup.md).
 
 ## Layout
 
@@ -22,7 +22,8 @@ The web app and core ship separately. Core instructions require the work from `c
 | --- | --- |
 | apps/web | Next.js marketing site and onboarding API |
 | apps/sms | Twilio webhook and scheduled publishing |
-| packages/engine | Drafts, reviews and seasonal content |
+| packages/engine | Drafts, reviews, seasonal content, JSON and Postgres draft stores |
+| db/migrations | Postgres schema (`npm run db:migrate`) |
 | packages/connectors | Buffer and dry-run publishing |
 | packages/cli | Terminal commands |
 | packages/mcp | MCP server over stdio |
@@ -61,10 +62,20 @@ Merge into private client settings after publication. See [MCP setup](docs/mcp.m
 {"mcpServers":{"porchpost":{"command":"npx","args":["-y","@porchpost/mcp"],"env":{"XAI_API_KEY":"...","BUFFER_ACCESS_TOKEN":"..."}}}}
 ```
 
+## Database
+
+With `DATABASE_URL` set (Neon Postgres recommended on Vercel), drafts, businesses and onboarding submissions are stored in Postgres; without it, drafts go to a JSON file for self-hosting. Apply the schema once, and again after pulling new migrations:
+
+```sh
+DATABASE_URL=postgres://... npm run db:migrate
+```
+
 ## Environment variables
 
 | Name | Use |
 | --- | --- |
+| DATABASE_URL | Postgres (Neon) for drafts, businesses and onboarding submissions |
+| PUBLIC_BASE_URL | Public origin Twilio calls, e.g. https://porchpost-beta.vercel.app |
 | XAI_API_KEY | Grok drafts |
 | TWILIO_ACCOUNT_SID | Twilio account identifier |
 | TWILIO_AUTH_TOKEN | Verify signed requests |
@@ -88,4 +99,4 @@ Founding pilot **$149 once for 30 days** · Standard **$97/month** · Pro **$197
 
 ## Roadmap
 
-Direct Google Business Profile and Facebook connectors, durable onboarding storage and automated account provisioning.
+Direct Google Business Profile and Facebook connectors, and automated account provisioning from onboarding submissions.

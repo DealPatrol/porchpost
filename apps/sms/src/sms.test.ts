@@ -5,12 +5,16 @@ import { after, before, beforeEach, describe, it, mock } from "node:test";
 import { DryRunConnector } from "@porchpost/connectors";
 import { MemoryDraftStore, type Business } from "@porchpost/engine";
 import {
+  chainResolvers,
   computeTwilioSignature,
   createSmsHandler,
+  createSmsWebHandler,
   handleInboundSms,
   loadAccounts,
   normalizePhone,
   resolverFromAccounts,
+  resolverFromDatabase,
+  rowToAccount,
   twiml,
   type SmsAppDeps,
 } from "./index.js";
@@ -190,5 +194,78 @@ describe("config", () => {
   });
   it("rejects bad trades", async () => {
     await assert.rejects(loadAccounts({ BUSINESS_NAME: "X", BUSINESS_TRADE: "plumbing" }), /BUSINESS_TRADE/);
+  });
+});
+
+describe("web (fetch) handler, as used by Next.js on Vercel", () => {
+  it("validates the signature against PUBLIC_BASE_URL and reads the raw form body", async () => {
+    clock = new Date("2026-05-01T12:00:00Z");
+    const deps = makeDeps({ publicBaseUrl: "https://porchpost-beta.vercel.app" });
+    const handler = createSmsWebHandler(deps);
+    const params = { From: OWNER, Body: "", NumMedia: "1", MediaUrl0: "https://api.twilio.com/m/3.jpg", MediaContentType0: "image/jpeg" };
+    const signature = computeTwilioSignature("twilio_test_token", "https://porchpost-beta.vercel.app/api/twilio/inbound", params);
+    // Internally the function may see a different host; the public URL is what Twilio signed.
+    const res = await handler(
+      new Request("http://internal-host/api/twilio/inbound", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded", "x-twilio-signature": signature },
+        body: new URLSearchParams(params).toString(),
+      }),
+    );
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /Reply Y to post or send edits/);
+  });
+
+  it("also accepts the URL rebuilt from x-forwarded-proto/host (custom domain)", async () => {
+    const deps = makeDeps({ publicBaseUrl: "https://porchpost-beta.vercel.app" });
+    const handler = createSmsWebHandler(deps);
+    const params = { From: OWNER, Body: "hello" };
+    const signature = computeTwilioSignature("twilio_test_token", "https://porchpost.example.com/api/twilio/inbound", params);
+    const res = await handler(
+      new Request("http://internal-host/api/twilio/inbound", {
+        method: "POST",
+        headers: { "x-twilio-signature": signature, "x-forwarded-proto": "https", "x-forwarded-host": "porchpost.example.com" },
+        body: new URLSearchParams(params).toString(),
+      }),
+    );
+    assert.equal(res.status, 200);
+    const bad = await handler(
+      new Request("http://internal-host/api/twilio/inbound", { method: "POST", headers: { "x-twilio-signature": signature }, body: new URLSearchParams(params).toString() }),
+    );
+    assert.equal(bad.status, 403);
+  });
+
+  it("runs the cron with Vercel's Authorization: Bearer CRON_SECRET (GET)", async () => {
+    const handler = createSmsWebHandler(makeDeps());
+    assert.equal((await handler(new Request("http://h/api/cron/auto-post"))).status, 401);
+    const res = await handler(new Request("http://h/api/cron/auto-post", { headers: { authorization: "Bearer cron_test_secret" } }));
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { posted: 0, results: [] });
+    assert.equal(await (await handler(new Request("http://h/api/health"))).text(), "ok");
+  });
+});
+
+describe("database business lookup", () => {
+  const row = {
+    id: "biz_1", name: "Peak Roofing", trade: "Roofing", town: "Cedar Park", state: "TX", services: ["roof repair"],
+    tone: null, contact_phone: null, website: null, owner_phone: "+1 (512) 555-0100", buffer_profile_ids: ["p1"], active: true,
+  };
+
+  it("maps rows and normalizes the phone parameter", async () => {
+    const seen: unknown[][] = [];
+    const resolve = resolverFromDatabase(async (_sql, params = []) => {
+      seen.push(params);
+      return params[0] === OWNER ? [row] : [];
+    });
+    const account = await resolve("+1 512-555-0100");
+    assert.equal(account?.business.trade, "roofing");
+    assert.deepEqual(account?.profileIds, ["p1"]);
+    assert.deepEqual(seen[0], [OWNER]);
+    assert.equal(rowToAccount({ ...row, trade: "Lawn care" })?.business.trade, "lawn");
+  });
+
+  it("falls back to env accounts", async () => {
+    const resolve = chainResolvers(async () => undefined, resolverFromAccounts([{ business, ownerPhones: [OWNER] }]));
+    assert.equal((await resolve(OWNER))?.business.name, "Peak Roofing");
   });
 });

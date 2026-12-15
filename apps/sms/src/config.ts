@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { isTrade, type Business } from "@porchpost/engine";
+import { isTrade, type Business, type SqlQuery } from "@porchpost/engine";
 
 export interface BusinessAccount {
   business: Business;
@@ -72,4 +72,55 @@ export async function loadAccounts(env: Record<string, string | undefined>): Pro
       profileIds: list(env.BUFFER_PROFILE_IDS),
     },
   ];
+}
+
+const arr = (v: unknown): string[] => (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
+const opt = (v: unknown): string | undefined => (v === null || v === undefined || v === "" ? undefined : String(v));
+
+/** Maps a `businesses` row (see db/migrations) to a BusinessAccount. */
+export function rowToAccount(row: Record<string, unknown>): BusinessAccount | undefined {
+  // Accept engine values (lawn) and onboarding labels (Lawn care).
+  const raw = String(row.trade ?? "").trim().toLowerCase();
+  const trade = raw.startsWith("lawn") ? "lawn" : raw;
+  if (!isTrade(trade)) return undefined;
+  return {
+    business: {
+      id: String(row.id),
+      name: String(row.name),
+      trade,
+      town: String(row.town),
+      state: String(row.state ?? ""),
+      services: arr(row.services),
+      tone: opt(row.tone),
+      phone: opt(row.contact_phone),
+      website: opt(row.website),
+    },
+    ownerPhones: [String(row.owner_phone)],
+    profileIds: arr(row.buffer_profile_ids),
+  };
+}
+
+/** Looks up an active business by owner phone in the `businesses` table. */
+export function resolverFromDatabase(query: SqlQuery): BusinessResolver {
+  return async (phone) => {
+    const p = normalizePhone(phone);
+    const rows = await query(
+      `SELECT * FROM businesses
+        WHERE active AND (owner_phone = $1 OR regexp_replace(owner_phone, '[^0-9+]', '', 'g') = $1)
+        ORDER BY updated_at DESC LIMIT 1`,
+      [p],
+    );
+    return rows[0] ? rowToAccount(rows[0]) : undefined;
+  };
+}
+
+/** Tries each resolver in order and returns the first match. */
+export function chainResolvers(...resolvers: BusinessResolver[]): BusinessResolver {
+  return async (phone) => {
+    for (const resolve of resolvers) {
+      const account = await resolve(phone);
+      if (account) return account;
+    }
+    return undefined;
+  };
 }
