@@ -1,15 +1,22 @@
+import Link from "next/link";
 import { Check } from "lucide-react";
-import { plans, repo } from "../site";
+import {
+  checkoutHref,
+  plans,
+  repo,
+  stripeAgencyLink,
+  stripePlatformsLink,
+} from "../site";
 import { PRICE_PER_PLATFORM } from "../consent";
 import PlatformPicker from "./platform-picker";
-export const metadata = {
+import { pageMeta } from "../seo";
+export const metadata = pageMeta({
   title: "Pricing",
   description: `$${PRICE_PER_PLATFORM}/month per platform. Facebook is the base; add Instagram, Google Business Profile, Nextdoor, TikTok and more. Page setup included.`,
-};
-const platformsLink =
-  process.env.NEXT_PUBLIC_STRIPE_LINK_PLATFORMS?.trim() ||
-  "/onboarding?plan=platforms";
-const agencyLink = process.env.NEXT_PUBLIC_STRIPE_LINK_AGENCY?.trim();
+  path: "/pricing",
+});
+const platformsLink = checkoutHref;
+const agencyLink = stripeAgencyLink;
 const included = [
   "Facebook is the base platform",
   "Add Instagram, Google Business Profile, Nextdoor, TikTok and more",
@@ -22,8 +29,8 @@ export default function Pricing() {
       <h1>Pricing</h1>
       <p className="mt-4 text-lg max-w-2xl">
         One simple price: ${PRICE_PER_PLATFORM}/month for each platform we post
-        to. Facebook is the base; each extra platform adds $
-        {PRICE_PER_PLATFORM}/month.
+        to. Facebook is the base; each extra platform adds ${PRICE_PER_PLATFORM}
+        /month.
       </p>
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5 mt-10">
         <article className="card flex flex-col gap-4 lg:col-span-2 border-orange-300">
@@ -42,12 +49,23 @@ export default function Pricing() {
           </ul>
           <PlatformPicker />
           <a className="btn" href={platformsLink}>
-            {process.env.NEXT_PUBLIC_STRIPE_LINK_PLATFORMS?.trim()
-              ? "Checkout"
-              : "Get started"}
+            {stripePlatformsLink ? "Checkout" : "Get started"}
           </a>
           <small className="text-slate-500">
             Choose 1 to 6 platforms at checkout.
+            {stripePlatformsLink && (
+              <>
+                {" "}
+                Not ready to pay?{" "}
+                <Link
+                  href="/onboarding?plan=platforms"
+                  className="font-bold text-slate-900 underline underline-offset-2"
+                >
+                  Send your details first
+                </Link>
+                .
+              </>
+            )}
           </small>
         </article>
         <div className="grid gap-5">

@@ -41,9 +41,11 @@ const policyLink = (href: string, label: string) => (
 export default function Form({
   plan,
   paid = false,
+  trade,
 }: {
   plan: string;
   paid?: boolean;
+  trade?: string;
 }) {
   const router = useRouter();
   const [errors, setErrors] = useState<Record<string, string[] | undefined>>(
@@ -88,7 +90,11 @@ export default function Form({
             },
           );
           if (!res.ok) throw Error();
-          router.push("/onboarding/thanks");
+          router.push(
+            paid
+              ? "/onboarding/thanks?paid=1"
+              : `/onboarding/thanks?plan=${encodeURIComponent(result.data.plan)}`,
+          );
         } catch {
           setBusy(false);
           setErrors({ form: ["Unable to submit. Please try again."] });
@@ -112,8 +118,12 @@ export default function Form({
             {options ? (
               <select
                 {...props}
-                key={key === "plan" ? plan : key}
-                defaultValue={key === "plan" ? plan : ""}
+                key={
+                  key === "plan" ? plan : key === "trade" ? (trade ?? key) : key
+                }
+                defaultValue={
+                  key === "plan" ? plan : key === "trade" ? (trade ?? "") : ""
+                }
               >
                 <option disabled value="">
                   Choose…
@@ -159,8 +169,8 @@ export default function Form({
           Platforms (${PRICE_PER_PLATFORM}/month each)
         </legend>
         <p className="text-sm mb-3">
-          Facebook is the base platform. Add any others. No page yet? We’ll
-          set it up with the right local keywords, categories and bio.
+          Facebook is the base platform. Add any others. No page yet? We’ll set
+          it up with the right local keywords, categories and bio.
         </p>
         <ul className="grid gap-3">
           {platformIds.map((p) => {
@@ -183,7 +193,11 @@ export default function Form({
                     {p === "other" && (
                       <label className="font-bold">
                         Which platform?
-                        <input name="otherPlatform" type="text" maxLength={80} />
+                        <input
+                          name="otherPlatform"
+                          type="text"
+                          maxLength={80}
+                        />
                       </label>
                     )}
                     <label className="flex items-center gap-2">

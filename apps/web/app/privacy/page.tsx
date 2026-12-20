@@ -4,6 +4,7 @@ import { company } from "../site";
 
 export const metadata = {
   title: "Privacy Policy",
+  alternates: { canonical: "/privacy" },
   description: `How PorchPost by ${company} collects, uses and protects your information, including mobile numbers and SMS consent.`,
 };
 

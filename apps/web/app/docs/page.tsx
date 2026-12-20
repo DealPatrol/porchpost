@@ -1,5 +1,10 @@
 import { repo } from "../site";
-export const metadata = { title: "Documentation" };
+export const metadata = {
+  title: "Documentation",
+  description:
+    "Run the PorchPost CLI and connect an MCP client. Open source under the MIT license.",
+  alternates: { canonical: "/docs" },
+};
 const mcp = {
   mcpServers: {
     porchpost: {

@@ -5,6 +5,7 @@ import { PRICE_PER_PLATFORM } from "../consent";
 
 export const metadata = {
   title: "Terms of Service",
+  alternates: { canonical: "/terms" },
   description: `Terms of Service and SMS Terms for PorchPost by ${company}.`,
 };
 
