@@ -11,9 +11,49 @@ import {
   Send,
 } from "lucide-react";
 import Yard from "./yard";
+import { checkoutHref } from "./site";
+import { PRICE_PER_PLATFORM } from "./consent";
+import { tradePages } from "./lib/trades";
+import { JsonLd, faqPage, pageMeta, softwareApplication } from "./seo";
+export const metadata = pageMeta({
+  title: "PorchPost | Social posts for local trades",
+  description:
+    "Text a job photo and get a local Facebook or Google post back to approve. For lawn care, HVAC, roofing and cleaning: $89/month per platform.",
+  path: "/",
+});
+const tradeIcons = {
+  "lawn-care": Leaf,
+  hvac: Snowflake,
+  roofing: House,
+  cleaning: Sparkles,
+} as const;
+const faq = [
+  [
+    "Where do posts go?",
+    "Buffer sends posts to connected channels. Direct Google Business Profile and Facebook integrations are planned.",
+  ],
+  [
+    "What happens on slow weeks?",
+    "PorchPost turns five-star reviews into posts automatically and uses a weekly calendar of seasonal tips for your trade.",
+  ],
+  [
+    "What does it cost?",
+    "$89/month per platform. Facebook is the base, and each extra platform adds $89/month. If you don't have a page on a platform yet, we set it up for you at no extra cost.",
+  ],
+  [
+    "What happens after I check out?",
+    "You fill out a short setup form with your mobile number, town and services. We connect your number and text you, then you text your first job photo.",
+  ],
+  [
+    "Can I run it myself?",
+    "Yes. The code is free under MIT. Messaging, AI and hosting costs may apply.",
+  ],
+] as const;
 export default function Home() {
   return (
     <>
+      <JsonLd data={softwareApplication} />
+      <JsonLd data={faqPage(faq)} />
       <section className="wrap grid lg:grid-cols-[1.15fr_1fr] gap-10 items-center py-10 lg:py-16">
         <div>
           <div className="tag flex items-center gap-2">
@@ -29,13 +69,22 @@ export default function Home() {
             texts it back. Reply Y to publish through Buffer.
           </p>
           <div className="flex flex-wrap items-center gap-6 mt-8 font-bold">
-            <Link className="btn" href="/onboarding">
-              Get started <ArrowRight size={20} />
-            </Link>
+            <a className="btn text-lg" href={checkoutHref}>
+              Start for ${PRICE_PER_PLATFORM}/month <ArrowRight size={20} />
+            </a>
             <Link href="#how" className="underline underline-offset-4">
               See how it works
             </Link>
           </div>
+          <p className="mt-4 text-sm">
+            Facebook is the base platform · No page yet? Setup is included ·{" "}
+            <Link
+              href="/onboarding"
+              className="font-bold text-slate-900 underline underline-offset-4"
+            >
+              Or send your details first
+            </Link>
+          </p>
         </div>
         <figure
           className="relative rounded-[2.5rem] bg-[#ffdfbe] py-7 px-4 overflow-hidden"
@@ -76,21 +125,35 @@ export default function Home() {
           </div>
         </figure>
       </section>
-      <div className="wrap flex flex-wrap justify-center sm:justify-between gap-6 border-y py-7 font-extrabold">
-        {(
-          [
-            [Leaf, "Lawn care"],
-            [Snowflake, "HVAC"],
-            [House, "Roofing"],
-            [Sparkles, "Cleaning"],
-          ] as const
-        ).map(([Icon, label]) => (
-          <div className="flex gap-2" key={String(label)}>
-            <Icon className="text-orange-700" />
-            {String(label)}
-          </div>
-        ))}
-      </div>
+      <section id="trades" className="wrap border-y py-10 scroll-mt-6">
+        <div className="tag text-center sm:text-left">Built for your trade</div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {tradePages.map((t) => {
+            const Icon = tradeIcons[t.slug];
+            return (
+              <Link
+                key={t.slug}
+                href={`/${t.slug}`}
+                className="group card flex flex-col gap-3 hover:border-orange-400 hover:!opacity-100 transition-colors"
+              >
+                <Icon className="text-orange-700" size={28} />
+                <b className="text-lg tracking-tight">{t.label}</b>
+                <span className="text-sm text-slate-600 flex-1">
+                  {t.headline}.
+                </span>
+                <span className="text-sm font-extrabold text-orange-700 flex items-center gap-1">
+                  See {t.label === "HVAC" ? "HVAC" : t.label.toLowerCase()}{" "}
+                  posts
+                  <ArrowRight
+                    size={16}
+                    className="group-hover:translate-x-1 transition-transform"
+                  />
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
       <section id="how" className="wrap py-20">
         <div className="tag">How it works</div>
         <h2>From job site to social feed</h2>
@@ -124,51 +187,74 @@ export default function Home() {
           ))}
         </div>
       </section>
-      <section id="pricing" className="wrap pb-20">
-        <div className="card grid md:grid-cols-[1fr_auto] gap-6 items-center">
+      <section id="pricing" className="wrap pb-20 scroll-mt-6">
+        <div className="rounded-[2.5rem] bg-slate-900 text-white p-8 sm:p-12 grid lg:grid-cols-[1.1fr_1fr] gap-10 items-center">
           <div>
-            <div className="tag">Pricing</div>
-            <h2 className="mb-3">$89/month per platform</h2>
-            <p>
+            <div className="tag !text-orange-300">Pricing</div>
+            <h2 className="mb-4 text-white">
+              ${PRICE_PER_PLATFORM}/month{" "}
+              <span className="text-orange-300">per platform</span>
+            </h2>
+            <p className="text-slate-300">
               Facebook is the base platform. Add Instagram, Google Business
-              Profile, Nextdoor, TikTok and more for $89/month each. No page
-              yet? Setup is included: we create it with the right local
-              keywords, categories and bio to bring in traffic and leads.
+              Profile, Nextdoor, TikTok and more for ${PRICE_PER_PLATFORM}
+              /month each. No page yet? Setup is included: we create it with the
+              right local keywords, categories and bio to bring in traffic and
+              leads.
             </p>
+            <div className="flex flex-wrap items-center gap-6 mt-8 font-bold">
+              <a className="btn" href={checkoutHref}>
+                Checkout <ArrowRight />
+              </a>
+              <Link href="/pricing" className="underline underline-offset-4">
+                Compare plans
+              </Link>
+            </div>
           </div>
-          <Link href="/pricing" className="btn">
-            See pricing <ArrowRight />
-          </Link>
+          <ol className="grid gap-4">
+            {[
+              ["Check out", "Pick 1 to 6 platforms at checkout."],
+              [
+                "Tell us about your business",
+                "A short form: your mobile number, town and services.",
+              ],
+              [
+                "Text your first job photo",
+                "We connect your number and text you. Then snap, reply Y, done.",
+              ],
+            ].map(([title, copy], i) => (
+              <li
+                key={title}
+                className="flex gap-4 items-start bg-white/5 rounded-2xl p-4"
+              >
+                <span className="shrink-0 grid place-items-center w-9 h-9 rounded-full bg-orange-600 font-extrabold">
+                  {i + 1}
+                </span>
+                <span>
+                  <b className="block">{title}</b>
+                  <span className="text-sm text-slate-300">{copy}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
       <section className="wrap max-w-3xl pb-20">
         <h2>Common questions</h2>
-        {[
-          [
-            "Where do posts go?",
-            "Buffer sends posts to connected channels. Direct Google Business Profile and Facebook integrations are planned.",
-          ],
-          [
-            "What happens on slow weeks?",
-            "PorchPost turns five-star reviews into posts automatically and uses a weekly calendar of seasonal tips for your trade.",
-          ],
-          [
-            "What does it cost?",
-            "$89/month per platform. Facebook is the base, and each extra platform adds $89/month. If you don't have a page on a platform yet, we set it up for you at no extra cost.",
-          ],
-          [
-            "Can I run it myself?",
-            "Yes. The code is free under MIT. Messaging, AI and hosting costs may apply.",
-          ],
-        ].map(([q, a]) => (
+        {faq.map(([q, a]) => (
           <details key={q} className="border-b">
             <summary>{q}</summary>
             <p className="pb-5">{a}</p>
           </details>
         ))}
-        <Link href="/pricing" className="btn mt-8">
-          See pricing <ArrowRight />
-        </Link>
+        <div className="flex flex-wrap items-center gap-6 mt-8 font-bold">
+          <a href={checkoutHref} className="btn">
+            Start for ${PRICE_PER_PLATFORM}/month <ArrowRight />
+          </a>
+          <Link href="/pricing" className="underline underline-offset-4">
+            See pricing
+          </Link>
+        </div>
       </section>
     </>
   );
